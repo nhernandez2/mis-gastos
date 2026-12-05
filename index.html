@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Mis Gastos</title>
+  <meta name="theme-color" content="#168f66">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mis Gastos">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  
+  
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="ionic.js"></script>
+</head>
+<body>
+  <ion-app>
+    <div class="shell">
+      <div class="tabs-inner">
+
+        <!-- RESUMEN -->
+        <div class="ion-page" id="vista-resumen">
+          <ion-header translucent="true">
+            <ion-toolbar>
+              <ion-title>Mis gastos</ion-title>
+            </ion-toolbar>
+          </ion-header>
+          <ion-content fullscreen="true" class="fondo">
+            <ion-header collapse="condense">
+              <ion-toolbar><ion-title size="large">Mis gastos</ion-title></ion-toolbar>
+            </ion-header>
+            <div class="pad">
+              <ion-segment id="seg-periodo" value="actual">
+                <ion-segment-button value="anterior"><ion-label id="lbl-anterior">Anterior</ion-label></ion-segment-button>
+                <ion-segment-button value="actual"><ion-label id="lbl-actual">Este mes</ion-label></ion-segment-button>
+              </ion-segment>
+
+              <section class="tarjeta oculta" id="bienvenida">
+                <h2><ion-icon name="wallet"></ion-icon> ¡Bienvenido!</h2>
+                <p class="nota" style="font-size:15px;margin:0 0 12px">Si tienes un archivo de respaldo, cárgalo para traer tus categorías y gastos. Si no, define cuánta plata separas en cada categoría en Ajustes.</p>
+                <ion-button id="btn-ir-respaldo" expand="block">Ir a Ajustes</ion-button>
+              </section>
+
+              <section class="tarjeta total">
+                <div class="sub" id="total-titulo">Te queda este mes</div>
+                <div class="grande" id="total-queda">$0</div>
+                <div class="barra"><span id="total-barra"></span></div>
+                <div class="fila-chica"><span id="total-gastado"></span><span id="total-presu"></span></div>
+                <div class="rango" id="total-rango"></div>
+              </section>
+
+              <div id="lista-categorias" class="categorias"></div>
+
+              <section class="tarjeta" id="tarjeta-cuadrar">
+                <h2><ion-icon name="checkmark-circle"></ion-icon> ¿Cuadra mi cuenta?</h2>
+                <div class="fila"><span>Debería haber</span><b id="cuadrar-deberia">$0</b></div>
+                <div class="fila"><span>Dice el banco</span>
+                  <input id="cuadrar-banco" class="monto-input" inputmode="numeric" placeholder="Escribe el saldo" autocomplete="off">
+                </div>
+                <div id="cuadrar-resultado" hidden>
+                  <div class="linea"></div>
+                  <div class="fila"><b>Diferencia</b><b id="cuadrar-dif">$0</b></div>
+                  <div class="nota" id="cuadrar-nota"></div>
+                </div>
+                <div class="nota">No cuenta la plata que está en otra cuenta.</div>
+              </section>
+              <div class="espacio-fab"></div>
+            </div>
+            <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+              <ion-fab-button id="fab-resumen" aria-label="Anotar gasto"><ion-icon name="add"></ion-icon></ion-fab-button>
+            </ion-fab>
+          </ion-content>
+        </div>
+
+        <!-- GASTOS -->
+        <div class="ion-page oculta" id="vista-gastos">
+          <ion-header translucent="true">
+            <ion-toolbar>
+              <ion-title>Gastos</ion-title>
+            </ion-toolbar>
+          </ion-header>
+          <ion-content fullscreen="true" class="fondo">
+            <ion-header collapse="condense">
+              <ion-toolbar><ion-title size="large">Gastos</ion-title></ion-toolbar>
+            </ion-header>
+            <div id="lista-gastos"></div>
+            <div class="espacio-fab"></div>
+            <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+              <ion-fab-button id="fab-gastos" aria-label="Anotar gasto"><ion-icon name="add"></ion-icon></ion-fab-button>
+            </ion-fab>
+          </ion-content>
+        </div>
+
+        <!-- AJUSTES -->
+        <div class="ion-page oculta" id="vista-ajustes">
+          <ion-header translucent="true">
+            <ion-toolbar>
+              <ion-title>Ajustes</ion-title>
+            </ion-toolbar>
+          </ion-header>
+          <ion-content fullscreen="true" class="fondo">
+            <ion-header collapse="condense">
+              <ion-toolbar><ion-title size="large">Ajustes</ion-title></ion-toolbar>
+            </ion-header>
+
+            <ion-list inset="true">
+              <ion-list-header><ion-label>Plata separada para el mes</ion-label></ion-list-header>
+              <div id="ajustes-categorias"></div>
+              <ion-item button="true" id="btn-nueva-cat" detail="false">
+                <ion-icon slot="start" name="add-circle" color="primary"></ion-icon>
+                <ion-label color="primary">Agregar categoría</ion-label>
+              </ion-item>
+            </ion-list>
+            <p class="pie" id="ajustes-total"></p>
+
+            <ion-list inset="true">
+              <ion-list-header><ion-label>Día que llega el sueldo</ion-label></ion-list-header>
+              <ion-item>
+                <ion-label>Día <b id="dia-pago">30</b> de cada mes</ion-label>
+                <div class="stepper" slot="end">
+                  <button id="dia-menos" aria-label="Menos"><ion-icon name="remove"></ion-icon></button>
+                  <button id="dia-mas" aria-label="Más"><ion-icon name="add"></ion-icon></button>
+                </div>
+              </ion-item>
+            </ion-list>
+            <p class="pie">El mes se cuenta desde ese día. Si es el 30, diciembre va del 30 de noviembre al 29 de diciembre.</p>
+
+            <ion-list inset="true">
+              <ion-list-header><ion-label>Respaldo</ion-label></ion-list-header>
+              <ion-item button="true" id="btn-exportar" detail="false">
+                <ion-icon slot="start" name="share-outline" color="primary"></ion-icon>
+                <ion-label>Guardar respaldo</ion-label>
+              </ion-item>
+              <ion-item button="true" id="btn-importar" detail="false">
+                <ion-icon slot="start" name="cloud-upload-outline" color="primary"></ion-icon>
+                <ion-label>Restaurar respaldo</ion-label>
+              </ion-item>
+              <ion-item button="true" id="btn-borrar-todo" detail="false">
+                <ion-icon slot="start" name="trash" color="danger"></ion-icon>
+                <ion-label color="danger">Borrar todos los gastos</ion-label>
+              </ion-item>
+            </ion-list>
+            <p class="pie">Todo se guarda solo en este iPhone. Los gastos de hace más de 2 meses se borran solos. Guarda un respaldo de vez en cuando (por ejemplo en Archivos o iCloud) por si cambias de teléfono.</p>
+            <input type="file" id="input-importar" accept="application/json,.json" hidden>
+            <div class="espacio-fab"></div>
+          </ion-content>
+        </div>
+      </div>
+
+      <ion-tab-bar id="tabbar" selected-tab="resumen">
+        <ion-tab-button tab="resumen">
+          <ion-icon name="pie-chart"></ion-icon>
+          <ion-label>Resumen</ion-label>
+        </ion-tab-button>
+        <ion-tab-button tab="gastos">
+          <ion-icon name="list"></ion-icon>
+          <ion-label>Gastos</ion-label>
+        </ion-tab-button>
+        <ion-tab-button tab="ajustes">
+          <ion-icon name="settings"></ion-icon>
+          <ion-label>Ajustes</ion-label>
+        </ion-tab-button>
+      </ion-tab-bar>
+    </div>
+
+    <!-- MODAL: GASTO -->
+    <ion-modal id="modal-gasto">
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start"><ion-button id="gasto-cancelar">Cancelar</ion-button></ion-buttons>
+          <ion-title id="gasto-titulo">Nuevo gasto</ion-title>
+          <ion-buttons slot="end"><ion-button id="gasto-guardar" strong="true">Guardar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="fondo">
+        <div class="pad">
+          <div class="monto-grande">
+            <div class="sub">Monto</div>
+            <input id="gasto-monto" inputmode="numeric" placeholder="$0" autocomplete="off" enterkeyhint="done">
+          </div>
+          <h3>¿En qué?</h3>
+          <div id="gasto-cats" class="chips"></div>
+          <div class="grupo">
+            <label class="campo"><span>Detalle</span><input id="gasto-detalle" placeholder="Opcional" autocomplete="off" enterkeyhint="done"></label>
+            <div class="linea"></div>
+            <label class="campo"><span>Fecha</span><input id="gasto-fecha" type="date"></label>
+          </div>
+          <ion-button id="gasto-borrar" expand="block" fill="outline" color="danger" class="ion-margin-top">
+            <ion-icon slot="start" name="trash"></ion-icon> Borrar gasto
+          </ion-button>
+        </div>
+      </ion-content>
+    </ion-modal>
+
+    <!-- MODAL: CATEGORÍA (detalle de gastos) -->
+    <ion-modal id="modal-catdet">
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start"><ion-button id="catdet-cerrar">Cerrar</ion-button></ion-buttons>
+          <ion-title id="catdet-titulo">Categoría</ion-title>
+          <ion-buttons slot="end"><ion-button id="catdet-agregar" aria-label="Agregar"><ion-icon slot="icon-only" name="add"></ion-icon></ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="fondo">
+        <div id="catdet-cuerpo"></div>
+      </ion-content>
+    </ion-modal>
+
+    <!-- MODAL: EDITAR CATEGORÍA -->
+    <ion-modal id="modal-cat">
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start"><ion-button id="cat-cancelar">Cancelar</ion-button></ion-buttons>
+          <ion-title id="cat-titulo">Categoría</ion-title>
+          <ion-buttons slot="end"><ion-button id="cat-guardar" strong="true">Guardar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="fondo">
+        <div class="pad">
+          <div class="cat-preview"><div class="icono-cat xl" id="cat-preview"></div></div>
+          <div class="grupo">
+            <label class="campo"><span>Nombre</span><input id="cat-nombre" placeholder="Ej.: Mascota" autocomplete="off"></label>
+            <div class="linea"></div>
+            <label class="campo"><span>Plata al mes</span><input id="cat-presu" class="monto-input" inputmode="numeric" placeholder="$0" autocomplete="off"></label>
+            <div class="linea"></div>
+            <div class="campo"><span>La plata está en mi cuenta</span><ion-toggle id="cat-micuenta" aria-label="La plata está en mi cuenta"></ion-toggle></div>
+          </div>
+          <p class="pie">Apágalo si esta plata está en otra cuenta: así no se cuenta al cuadrar la tuya.</p>
+          <h3>Ícono</h3>
+          <div id="cat-iconos" class="grilla-iconos"></div>
+          <h3>Color</h3>
+          <div id="cat-colores" class="grilla-colores"></div>
+          <ion-button id="cat-borrar" expand="block" fill="outline" color="danger" class="ion-margin-top">
+            <ion-icon slot="start" name="trash"></ion-icon> Borrar categoría
+          </ion-button>
+        </div>
+      </ion-content>
+    </ion-modal>
+  </ion-app>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
