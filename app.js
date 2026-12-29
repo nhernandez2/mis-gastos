@@ -38,24 +38,29 @@
     const dias = new Date(y, m + 1, 0).getDate();
     return new Date(y, m, Math.min(Math.max(dia, 1), dias));
   }
-  function periodoDe(fecha, dia) {
-    let ini = pagoEnMes(fecha.getFullYear(), fecha.getMonth(), dia);
-    if (fecha < ini) ini = pagoEnMes(fecha.getFullYear(), fecha.getMonth() - 1, dia);
-    const fin = pagoEnMes(ini.getFullYear(), ini.getMonth() + 1, dia);
-    const medio = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 15);
+  // Cada mes se identifica por el mes calendario en que toca el sueldo ("2026-12" = sueldo de fines de diciembre).
+  // S.inicios guarda la fecha real cuando el mes se empezó a mano otro día.
+  const claveMes = (y, m) => { const d = new Date(y, m, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+  const inicioNormal = (y, m) => { const d = new Date(y, m, 1); return pagoEnMes(d.getFullYear(), d.getMonth(), S.diaPago); };
+  const inicioReal = (y, m) => { const f = S.inicios[claveMes(y, m)]; return f ? desdeYmd(f) : inicioNormal(y, m); };
+  function periodoMes(y, m) {
+    const normal = inicioNormal(y, m), ini = inicioReal(y, m), fin = inicioReal(y, m + 1);
+    const medio = new Date(normal.getFullYear(), normal.getMonth(), normal.getDate() + 15);
     const ultimo = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - 1);
     const corto = { day: 'numeric', month: 'short' };
     return {
-      ini: ymd(ini), fin: ymd(fin), iniDate: ini,
+      y, m, clave: claveMes(y, m), ini: ymd(ini), fin: ymd(fin), normal,
       nombre: mayus(medio.toLocaleDateString(LOCALE, { month: 'long' })),
       rango: `${ini.toLocaleDateString(LOCALE, corto)} – ${ultimo.toLocaleDateString(LOCALE, corto)}`.replace(/\./g, ''),
     };
   }
-  const periodoActual = () => periodoDe(hoy(), S.diaPago);
-  const periodoAnterior = () => {
-    const a = periodoActual().iniDate;
-    return periodoDe(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1), S.diaPago);
-  };
+  function periodoActual() {
+    const h = hoy();
+    let m = h.getMonth() + 1;
+    while (inicioReal(h.getFullYear(), m) > h) m--;
+    return periodoMes(h.getFullYear(), m);
+  }
+  const periodoAnterior = () => { const a = periodoActual(); return periodoMes(a.y, a.m - 1); };
   const enPeriodo = (g, p) => g.fecha >= p.ini && g.fecha < p.fin;
 
   // ---------- datos ----------
@@ -78,7 +83,23 @@
     } catch (e) { /* sin datos */ }
     return semilla();
   }
-  let S = cargar();
+  const normalizar = (d) => { d.inicios = d.inicios || {}; d.presuMes = d.presuMes || {}; return d; };
+  let S = normalizar(cargar());
+
+  // Los montos de las categorías son los del mes actual; al cerrar un mes se guarda una copia de los suyos.
+  const fotoMontos = () => Object.fromEntries(S.categorias.map((c) => [c.id, c.presupuesto]));
+  function congelarAnterior() {
+    const ant = periodoAnterior();
+    let cambio = false;
+    if (!S.presuMes[ant.clave]) { S.presuMes[ant.clave] = fotoMontos(); cambio = true; }
+    for (const k of Object.keys(S.presuMes)) if (k < ant.clave) { delete S.presuMes[k]; cambio = true; }
+    for (const k of Object.keys(S.inicios)) if (k < ant.clave) { delete S.inicios[k]; cambio = true; }
+    if (cambio) guardar();
+  }
+  function montoEn(c, p) {
+    const foto = p.clave === periodoActual().clave ? null : S.presuMes[p.clave];
+    return foto ? (foto[c.id] || 0) : c.presupuesto;
+  }
 
   function guardar() {
     try { localStorage.setItem(CLAVE, JSON.stringify(S)); }
@@ -151,7 +172,8 @@
 
     const lista = S.gastos.filter((g) => enPeriodo(g, p));
     const porCat = gastadoPorCat(lista);
-    const presu = S.categorias.reduce((s, c) => s + c.presupuesto, 0);
+    const cats = S.categorias.map((c) => ({ ...c, presupuesto: montoEn(c, p) }));
+    const presu = cats.reduce((s, c) => s + c.presupuesto, 0);
     const gastado = lista.reduce((s, g) => s + g.monto, 0);
     const queda = presu - gastado;
 
@@ -166,7 +188,7 @@
     $('#total-rango').textContent = p.rango;
 
     $('#bienvenida').classList.toggle('oculta', !(S.gastos.length === 0 && presu === 0));
-    $('#lista-categorias').innerHTML = S.categorias.map((c) => {
+    $('#lista-categorias').innerHTML = cats.filter((c) => !verAnterior || c.presupuesto || porCat[c.id]).map((c) => {
       const g = porCat[c.id] || 0, q = c.presupuesto - g;
       const pct = c.presupuesto > 0 ? Math.min(100, (g / c.presupuesto) * 100) : (g > 0 ? 100 : 0);
       const pie = q < 0 ? 'Te pasaste' : `de ${clp(c.presupuesto)}${c.enMiCuenta ? '' : ' · en otra cuenta'}`;
@@ -180,6 +202,9 @@
         <ion-icon class="chev" name="chevron-forward" aria-hidden="true"></ion-icon>
       </button>`;
     }).join('');
+
+    $('#btn-mes').classList.toggle('oculta', verAnterior);
+    $('#btn-mes-texto').textContent = tocaMesNuevo() ? `Empezar ${mesSiguiente().nombre.toLowerCase()}` : `Repartir la plata de ${act.nombre.toLowerCase()}`;
 
     // Cuadrar cuenta (solo mes actual)
     $('#tarjeta-cuadrar').classList.toggle('oculta', verAnterior);
@@ -336,9 +361,10 @@
     mDet.present();
   }
   function renderDetalle() {
-    const c = catPorId(catDetalle);
-    if (!c) return;
+    const base = catPorId(catDetalle);
+    if (!base) return;
     const p = verAnterior ? periodoAnterior() : periodoActual();
+    const c = { ...base, presupuesto: montoEn(base, p) };
     const lista = ordenarGastos(S.gastos.filter((g) => g.categoriaId === c.id && enPeriodo(g, p)));
     const gastado = lista.reduce((s, g) => s + g.monto, 0), q = c.presupuesto - gastado;
     $('#catdet-titulo').textContent = c.nombre;
@@ -411,12 +437,61 @@
       const d = JSON.parse(await f.text());
       if (!d || !Array.isArray(d.categorias) || !Array.isArray(d.gastos)) throw new Error('formato');
       if (await confirmar('¿Restaurar este respaldo?', `Tiene ${d.gastos.length} gastos. Reemplaza lo que hay ahora en la app.`, 'Restaurar')) {
-        S = { version: 1, diaPago: 30, saldoBanco: 0, ...d, nuevo: false };
-        guardar(); limpiarViejos(); render(); aviso('Respaldo restaurado', 'success');
+        S = normalizar({ version: 1, diaPago: 30, saldoBanco: 0, ...d, nuevo: false });
+        guardar(); congelarAnterior(); limpiarViejos(); render(); aviso('Respaldo restaurado', 'success');
       }
     } catch (err) {
       aviso('Ese archivo no es un respaldo válido', 'danger');
     }
+  });
+
+  // ---------- MODAL MES (empezar uno nuevo o repartir el actual) ----------
+  const mMes = $('#modal-mes');
+  let mesNuevo = false;
+  const mesSiguiente = () => { const a = periodoActual(); return periodoMes(a.y, a.m + 1); };
+  // Se puede adelantar el mes hasta 10 días antes del día de sueldo
+  const tocaMesNuevo = () => {
+    const n = mesSiguiente().normal;
+    return hoy() >= new Date(n.getFullYear(), n.getMonth(), n.getDate() - 10) && ymd(hoy()) > periodoActual().ini;
+  };
+  const inputsMes = () => [...document.querySelectorAll('#mes-montos input')];
+  function totalMes() {
+    $('#mes-total').textContent = clp(inputsMes().reduce((s, i) => s + leerMonto(i), 0));
+  }
+  function abrirMes() {
+    mesNuevo = tocaMesNuevo();
+    const p = mesNuevo ? mesSiguiente() : periodoActual();
+    $('#mes-titulo').textContent = p.nombre;
+    $('#mes-guardar').textContent = mesNuevo ? 'Empezar' : 'Guardar';
+    $('#mes-fecha-grupo').classList.toggle('oculta', !mesNuevo);
+    $('#mes-nota').classList.toggle('oculta', !mesNuevo);
+    if (mesNuevo) {
+      const act = periodoActual(), f = $('#mes-fecha');
+      const min = desdeYmd(act.ini); min.setDate(min.getDate() + 1);
+      f.min = ymd(min); f.max = ymd(hoy()); f.value = ymd(hoy());
+      $('#mes-nota').textContent = `Los gastos desde esa fecha cuentan para ${p.nombre.toLowerCase()}. ${act.nombre} queda guardado como mes anterior y se borran los gastos de antes del ${desdeYmd(act.ini).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}.`;
+    }
+    $('#mes-montos').innerHTML = S.categorias.map((c) =>
+      `<label class="campo"><span>${esc(c.nombre)}</span><input class="monto-input" data-mes-cat="${esc(c.id)}" inputmode="numeric" placeholder="$0" autocomplete="off"></label>`).join('<div class="linea"></div>');
+    inputsMes().forEach((i) => { ponerMonto(i, catPorId(i.dataset.mesCat).presupuesto); enlazarMonto(i, totalMes); });
+    totalMes();
+    mMes.present();
+  }
+  $('#btn-mes').addEventListener('click', abrirMes);
+  $('#mes-cancelar').addEventListener('click', () => mMes.dismiss());
+  $('#mes-guardar').addEventListener('click', () => {
+    let texto = 'Montos guardados';
+    if (mesNuevo) {
+      const f = $('#mes-fecha'), act = periodoActual(), sig = mesSiguiente();
+      if (!f.value || f.value < f.min || f.value > f.max) { aviso('Revisa la fecha de inicio', 'danger'); return; }
+      S.presuMes[act.clave] = fotoMontos();
+      S.inicios[sig.clave] = f.value;
+      S.saldoBanco = 0;
+      texto = `Empezó ${sig.nombre.toLowerCase()}`;
+    }
+    inputsMes().forEach((i) => { const c = catPorId(i.dataset.mesCat); if (c) c.presupuesto = leerMonto(i); });
+    guardar(); congelarAnterior(); limpiarViejos();
+    mMes.dismiss(); render(); aviso(texto, 'success');
   });
 
   // ---------- MODAL CATEGORÍA ----------
@@ -479,9 +554,10 @@
   }
 
   // Al volver a la app (por ejemplo al día siguiente) recalcula el mes
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { limpiarViejos(); render(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { congelarAnterior(); limpiarViejos(); render(); } });
 
   // Inicio
+  congelarAnterior();
   limpiarViejos();
   guardar();
   render();

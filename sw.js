@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que funcione sin internet.
-const CACHE = 'misgastos-99acd5bd8f';
+const CACHE = 'misgastos-d2bca719bb';
 const ARCHIVOS = ["./", "app.js", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "ionic.js", "manifest.webmanifest", "styles.css"];
 
 self.addEventListener('install', (e) => {

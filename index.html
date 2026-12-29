@@ -53,6 +53,8 @@
                 <div class="rango" id="total-rango"></div>
               </section>
 
+              <ion-button id="btn-mes" expand="block" class="ion-margin-top"><span id="btn-mes-texto">Empezar mes</span></ion-button>
+
               <div id="lista-categorias" class="categorias"></div>
 
               <section class="tarjeta" id="tarjeta-cuadrar">
@@ -127,7 +129,7 @@
                 </div>
               </ion-item>
             </ion-list>
-            <p class="pie">El mes se cuenta desde ese día. Si es el 30, diciembre va del 30 de noviembre al 29 de diciembre.</p>
+            <p class="pie">El mes cambia solo ese día. Si el sueldo llega antes, empieza el mes nuevo desde Resumen. Si es el 30, diciembre va del 30 de noviembre al 29 de diciembre.</p>
 
             <ion-list inset="true">
               <ion-list-header><ion-label>Respaldo</ion-label></ion-list-header>
@@ -207,6 +209,28 @@
       </ion-header>
       <ion-content class="fondo">
         <div id="catdet-cuerpo"></div>
+      </ion-content>
+    </ion-modal>
+
+    <!-- MODAL: MES -->
+    <ion-modal id="modal-mes">
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start"><ion-button id="mes-cancelar">Cancelar</ion-button></ion-buttons>
+          <ion-title id="mes-titulo">Mes</ion-title>
+          <ion-buttons slot="end"><ion-button id="mes-guardar" strong="true">Guardar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="fondo">
+        <div class="pad">
+          <div class="grupo" id="mes-fecha-grupo">
+            <label class="campo"><span>Empieza el</span><input id="mes-fecha" type="date"></label>
+          </div>
+          <p class="pie" id="mes-nota"></p>
+          <h3>¿Cuánta plata para cada cosa?</h3>
+          <div class="grupo" id="mes-montos"></div>
+          <div class="fila"><b>Total</b><b id="mes-total">$0</b></div>
+        </div>
       </ion-content>
     </ion-modal>
 
